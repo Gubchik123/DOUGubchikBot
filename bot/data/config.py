@@ -31,4 +31,5 @@ DEFAULT_TIMEZONE = os.getenv("TIMEZONE", "Europe/Kiev")
 # ]
 
 COOKIES = json.loads(os.getenv("COOKIES", "{}"))
-HEADERS = json.loads(os.getenv("HEADERS", "{}"))
+# e.g. http://user:pass@host:port or socks5://user:pass@host:port
+PROXY_URL = os.getenv("PROXY_URL")

@@ -1,26 +1,47 @@
-import logging
+import shutil
+import tempfile
+from pathlib import Path
 from collections import OrderedDict
 
-import requests
-import cloudscraper
+import certifi
 from bs4 import BeautifulSoup
-from user_agent import generate_user_agent
+from curl_cffi import requests
 
-from data.config import COOKIES, HEADERS
+from data.config import COOKIES, PROXY_URL
+
+
+def _get_ca_bundle_path() -> str:
+    """
+    Returns CA bundle path readable by libcurl.
+    libcurl on Windows can't open paths with non-ASCII characters,
+    so in that case the bundle is copied to the temp directory.
+    """
+    ca_path = certifi.where()
+    if ca_path.isascii():
+        return ca_path
+    ascii_ca_path = Path(tempfile.gettempdir()) / "curl_cffi_cacert.pem"
+    if not str(ascii_ca_path).isascii():
+        return ca_path
+    shutil.copyfile(ca_path, ascii_ca_path)
+    return str(ascii_ca_path)
+
+
+CA_BUNDLE_PATH = _get_ca_bundle_path()
 
 
 def parse_dou_vacancies_from_(url: str):
     """Parses vacancies from DOU by the given params and language code."""
-    # HEADERS["user-agent"] = generate_user_agent()
-    response = requests.get(url, headers=HEADERS, cookies=COOKIES)
+    response = requests.get(
+        url,
+        impersonate="chrome",  # Browser-like TLS fingerprint and headers
+        cookies=COOKIES,
+        proxies={"http": PROXY_URL, "https": PROXY_URL} if PROXY_URL else None,
+        timeout=30,
+        verify=CA_BUNDLE_PATH,
+    )
 
     if response.ok:
         return _parse_(response.text)
-    if response.status_code == 403:
-        tokens, user_agent = cloudscraper.get_tokens(
-            "https://jobs.dou.ua/vacancies/"
-        )
-        logging.info(f"Tokens: {tokens=}, {user_agent=}")
     raise ValueError(f"Response is not OK: {response.status_code}")
 
 
