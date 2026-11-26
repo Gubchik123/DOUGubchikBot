@@ -7,6 +7,7 @@ set -e
 : "${WG_PEER_PUBLIC_KEY:=bmXOC+F1FxEMF9dyiK2H5/1SUtzH0JuVo51h2wPfgyo=}"
 : "${WG_ENDPOINT:=engage.cloudflareclient.com:2408}"
 : "${SOCKS_PORT:=1080}"
+: "${INTERNAL_SOCKS_PORT:=1081}"
 
 cat > /etc/wireproxy.conf <<EOF
 [Interface]
@@ -21,7 +22,12 @@ Endpoint = ${WG_ENDPOINT}
 PersistentKeepalive = 25
 
 [Socks5]
-BindAddress = [::]:${SOCKS_PORT}
+BindAddress = 127.0.0.1:${INTERNAL_SOCKS_PORT}
 EOF
+
+# wireproxy binds IPv4 only, but Railway private network is IPv6,
+# so expose the SOCKS port on IPv6 (and IPv4) via socat
+socat TCP6-LISTEN:${SOCKS_PORT},fork,reuseaddr,ipv6only=0 \
+    TCP4:127.0.0.1:${INTERNAL_SOCKS_PORT} &
 
 exec wireproxy -c /etc/wireproxy.conf
